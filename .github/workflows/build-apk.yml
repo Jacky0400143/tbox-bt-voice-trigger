@@ -18,8 +18,35 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: 簽出程式碼
-        uses: actions/checkout@v4
+      - name: 簽出程式碼（相容 SHA-256 儲存庫）
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+          # 避免認證異常時 git 卡在終端機等待輸入
+          GIT_TERMINAL_PROMPT: '0'
+        run: |
+          set -euo pipefail
+          # 印出 git 版本，方便除錯時確認環境支援 SHA-256
+          git --version
+
+          # 建立 HTTPS Basic Auth 標頭並加入遮罩，避免 token 出現在 log
+          AUTH_HEADER="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+          echo "::add-mask::${AUTH_HEADER}"
+
+          # 改以分支名稱淺層 clone，並啟用 Git protocol v2 自動協商 sha256 物件格式
+          rm -rf repo
+          git -c protocol.version=2 \
+            -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${AUTH_HEADER}" \
+            clone --depth 1 --branch "$BRANCH" "https://github.com/${REPO}.git" repo
+
+          # 將所有檔案（包含 .git 與 .github 等隱藏檔）搬回工作目錄根層
+          find repo -mindepth 1 -maxdepth 1 -exec mv -t . {} +
+          rmdir repo
+
+          # 驗證實際雜湊格式與專案檔案結構
+          echo "Object format: $(git rev-parse --show-object-format)"
+          ls -la
 
       - name: 安裝 JDK 17（搭配 Java 8 bytecode 相容 d8）
         uses: actions/setup-java@v4
@@ -87,7 +114,7 @@ jobs:
           # 5. 對齊 4-byte 邊界（簽署前必須完成）
           "$BT/zipalign" -p -f 4 build/unsigned.apk build/aligned.apk
 
-          # 6. 產生臨時 debug 金鑰並簽署（若要免移除直接覆蓋更新，詳見 README 說明）
+          # 6. 產生臨時 debug 金鑰並簽署
           keytool -genkeypair \
             -keystore build/debug.keystore \
             -storepass android \
