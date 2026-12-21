@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 深海軍藍圓角底圖（留 6dp 邊距，相容深淺色桌面與多數車機啟動器） -->
+    <path
+        android:fillColor="#0F172A"
+        android:pathData="M28,6 L80,6 A22,22 0 0 1 102,28 L102,80 A22,22 0 0 1 80,102 L28,102 A22,22 0 0 1 6,80 L6,28 A22,22 0 0 1 28,6 Z" />
+
+    <!-- 內層低調細框，增加夜間儀表質感 -->
+    <path
+        android:pathData="M28,8 L80,8 A20,20 0 0 1 100,28 L100,80 A20,20 0 0 1 80,100 L28,100 A20,20 0 0 1 8,80 L8,28 A20,20 0 0 1 28,8 Z"
+        android:strokeColor="#1E293B"
+        android:strokeWidth="1.5" />
+
+    <!-- 外環左上弧：藍綠色（雙環其一） -->
+    <path
+        android:pathData="M22.82,72 A36,36 0 0 1 72,22.82"
+        android:strokeColor="#14B8A6"
+        android:strokeLineCap="round"
+        android:strokeWidth="5.2" />
+
+    <!-- 外環右下弧：紫色（雙環其二） -->
+    <path
+        android:pathData="M85.18,36 A36,36 0 0 1 36,85.18"
+        android:strokeColor="#8B5CF6"
+        android:strokeLineCap="round"
+        android:strokeWidth="5.2" />
+
+    <!-- 內環左下弧：淺紫色（與外環交錯呼應雙工切換） -->
+    <path
+        android:pathData="M67.75,77.82 A27.5,27.5 0 0 1 30.18,40.25"
+        android:strokeColor="#A78BFA"
+        android:strokeLineCap="round"
+        android:strokeWidth="3.6" />
+
+    <!-- 內環右上弧：亮藍綠色 -->
+    <path
+        android:pathData="M40.25,30.18 A27.5,27.5 0 0 1 77.82,67.75"
+        android:strokeColor="#2DD4BF"
+        android:strokeLineCap="round"
+        android:strokeWidth="3.6" />
+
+    <!-- 中央麥克風本體（純白高對比） -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M47,43 A7,7 0 0 1 61,43 L61,50 A7,7 0 0 1 47,50 Z" />
+
+    <!-- 麥克風 U 型底座弧線、支柱與底條 -->
+    <path
+        android:pathData="M42.5,50 A11.5,11.5 0 0 0 65.5,50 M54,61.5 L54,69.5 M47,69.5 L61,69.5"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="3.2" />
+</vector>
