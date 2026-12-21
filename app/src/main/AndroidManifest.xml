@@ -9,13 +9,13 @@
 
     <application
         android:allowBackup="false"
-        android:icon="@android:drawable/sym_action_call"
-        android:label="語音橋接">
+        android:icon="@drawable/ic_launcher"
+        android:label="雙助理切換">
 
         <!-- 不加 noHistory="true"，避免 420ms 雙按等待期間被系統提前銷毀 -->
         <activity
             android:name=".VoiceTriggerActivity"
-            android:label="語音橋接"
+            android:label="雙助理切換"
             android:exported="true"
             android:launchMode="singleTask"
             android:excludeFromRecents="true"
