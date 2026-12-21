@@ -152,12 +152,12 @@
 
   
   <rect x="176" y="567" width="250" height="33" rx="6" fill="#FFFFFF" stroke="#10B981" stroke-width="1.3" />
-  <text x="301" y="588" text-anchor="middle" font-size="10.5" font-weight="700" fill="#065F46">IW (實測約 5.1–5.2s) → msg 32：啟動動畫</text>
+  <text x="301" y="588" text-anchor="middle" font-size="10.5" font-weight="700" fill="#065F46">IW (約 163ms，手機端預設助理App需設定) → msg 32：啟動動畫</text>
 
   
   <rect x="440" y="567" width="250" height="33" rx="6" fill="#FFFFFF" stroke="#64748B" stroke-width="1.3" />
   <text x="565" y="588" text-anchor="middle" font-size="10.5" font-weight="700" fill="#334155">IY (實測約 84ms) → msg 31：關閉動畫</text>
 
   
-  <text x="36" y="631" font-size="10" fill="#64748B">註：MG3 / MG6 未在 SuDingBTModuleSD835 的 MG switch（僅處理 0/1/2）內動作；AT#CI → IW 約 5 秒屬兩次喚醒實測值，可能隨手機狀態而異。</text>
+  <text x="36" y="631" font-size="10" fill="#64748B">註：MG3 / MG6 未在 SuDingBTModuleSD835 的 MG switch（僅處理 0/1/2）內動作；AT#CI → IW 約 5 秒屬兩次喚醒實測值，可能隨手機狀態而異。手機端須將預設助理設為「永遠」，未設時 IW 會拖慢至 ~5.1s 且無 T0/T1 音訊事件；空等約 8.3s 自動結束。</text>
 </svg>
