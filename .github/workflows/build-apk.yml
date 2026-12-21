@@ -80,7 +80,7 @@ jobs:
 
           mkdir -p build/classes build/dex
 
-          # 使用 UTF-8 編譯，避免中文註解或字串因環境編碼出錯
+          # 使用 UTF-8 編譯 Java 原始碼
           find app/src/main/java -name '*.java' -exec \
             javac -encoding UTF-8 -source 1.8 -target 1.8 -Xlint:-options \
               -classpath "$ANDROID_JAR" -d build/classes {} +
@@ -88,6 +88,10 @@ jobs:
           find build/classes -name '*.class' -exec \
             "$BT/d8" --lib "$ANDROID_JAR" --min-api 26 --output build/dex {} +
 
+          # 編譯 res/ 內自訂向量圖示（ic_launcher.xml）為 .flat 資源包
+          "$BT/aapt2" compile --dir app/src/main/res -o build/compiled_res.zip
+
+          # 連結 Manifest 與編譯後的資源包，將 @drawable/ic_launcher 寫入 APK
           "$BT/aapt2" link \
             --manifest app/src/main/AndroidManifest.xml \
             -I "$ANDROID_JAR" \
@@ -95,8 +99,10 @@ jobs:
             --target-sdk-version 33 \
             --version-code "${GITHUB_RUN_NUMBER}" \
             --version-name "2.0.${GITHUB_RUN_NUMBER}" \
-            -o build/unsigned.apk
+            -o build/unsigned.apk \
+            build/compiled_res.zip
 
+          # 將 classes.dex 補進 APK 根目錄（不覆蓋已封裝的 res/ 與 resources.arsc）
           (cd build/dex && zip -q ../unsigned.apk classes*.dex)
 
           "$BT/zipalign" -p -f 4 build/unsigned.apk build/aligned.apk
@@ -119,8 +125,8 @@ jobs:
             --out build/btvoicetrigger-v2.apk \
             build/aligned.apk
 
-          # 確認打包進 APK 的套件名與中文名稱正確
-          "$BT/aapt2" dump badging build/btvoicetrigger-v2.apk | grep -E "package:|application-label" || true
+          # 確認打包進 APK 的套件名、中文名稱與圖示資源路徑
+          "$BT/aapt2" dump badging build/btvoicetrigger-v2.apk | grep -E "package:|application-label|application-icon" || true
           "$BT/apksigner" verify --print-certs build/btvoicetrigger-v2.apk
 
       - name: 上傳 APK 產物
