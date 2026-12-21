@@ -1,0 +1,13 @@
+# 建置產物與臨時金鑰
+build/
+*.apk
+*.keystore
+*.jks
+
+# 除錯過程匯出的暫存檔
+dial_ui.xml
+bt_svc.txt
+bt_bc_check.txt
+*_check.txt
+at_test.bin
+goc_err.txt
