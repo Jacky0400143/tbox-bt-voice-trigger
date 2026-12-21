@@ -23,7 +23,7 @@
 
   
   <text x="36" y="38" font-size="18" font-weight="700" fill="#0F172A">方向盤語音鍵 → TBox 喚醒手機 Google 助理流程圖</text>
-  <text x="36" y="59" font-size="12" fill="#64748B">免 Root · 免 Shizuku · 免無障礙｜基於 DSB-0230 (SD835) 實測路徑（含助理設「永遠」複測結果）</text>
+  <text x="36" y="59" font-size="12" fill="#64748B">免 Root · 免 Shizuku · 免無障礙｜基於 DSB-0230 (SD835) 實測路徑（含助理設「永遠」與 AT#CJ 定稿數據）</text>
 
   
   
@@ -127,7 +127,7 @@
   <rect x="752" y="418" width="172" height="86" rx="10" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.8" />
   <text x="838" y="440" text-anchor="middle" font-size="12" font-weight="700" fill="#1E3A8A">手機端（助理設「永遠」）</text>
   <text x="838" y="459" text-anchor="middle" font-size="10.5" fill="#047857">AT#CI → 立即喚醒收音</text>
-  <text x="838" y="476" text-anchor="middle" font-size="10.5" fill="#475569">AT#CJ → 進行中待補測</text>
+  <text x="838" y="476" text-anchor="middle" font-size="10.5" fill="#475569">AT#CJ → 收尾動畫後關閉</text>
   <text x="838" y="493" text-anchor="middle" font-size="9.5" fill="#D97706">※ 車機麥克風待實車驗收</text>
 
   
@@ -155,16 +155,16 @@
   <text x="303" y="586" text-anchor="middle" font-size="10.5" font-weight="700" fill="#065F46">IW：設永遠約 163ms → msg 32 開動畫</text>
 
   <rect x="442" y="566" width="254" height="32" rx="6" fill="#FFFFFF" stroke="#64748B" stroke-width="1.3" />
-  <text x="569" y="586" text-anchor="middle" font-size="10.5" font-weight="700" fill="#334155">IY：約 72–186ms → msg 31 關動畫</text>
+  <text x="569" y="586" text-anchor="middle" font-size="10.5" font-weight="700" fill="#334155">IY：進行中 104ms → msg 31 關動畫</text>
 
   <rect x="708" y="566" width="200" height="32" rx="6" fill="#FFFFFF" stroke="#F59E0B" stroke-width="1.3" />
   <text x="808" y="586" text-anchor="middle" font-size="10.5" font-weight="700" fill="#92400E">未說話約 8.1–8.3s 自動結束</text>
 
   
   <rect x="176" y="603" width="732" height="22" rx="5" fill="#EDE9FE" stroke="#C4B5FD" stroke-width="1" />
-  <text x="542" y="618" text-anchor="middle" font-size="10" fill="#5B21B6">設「永遠」後新增事件：T0 (msg 20) / IO1 (msg 23) → 結束前 T1 (msg 21) / IO1（推測對應 SCO 通道啟閉，待對照原始碼）</text>
+  <text x="542" y="618" text-anchor="middle" font-size="10" fill="#5B21B6">設「永遠」後新增事件：開啟 T0 (msg 20) / IO1 (msg 23) → 結束 T1 (msg 21) / IO1（推測對應 SCO 通道，待對照原始碼）</text>
 
   
   <text x="36" y="655" font-size="10" fill="#64748B">註：1. 若手機未將預設數位助理設為「永遠」，IW 延遲約 5.1–5.2s（直寫 5107–5143ms / 廣播 5169–5234ms）且無 T0/T1/IO1；設為「永遠」後 R3 直寫 UI 約 217ms。</text>
-  <text x="36" y="671" font-size="10" fill="#64748B">  2. IY 進行中舊測為 72–166ms、空閒補送為 158–186ms；設「永遠」下進行中送 AT#CJ 是否同步關閉手機麥克風待補測（MG3/MG6 未在 switch 內處理）。</text>
+  <text x="36" y="671" font-size="10" fill="#64748B">  2. 設「永遠」下進行中 AT#CJ：104ms 收 IY×2、129ms 收 T1/IO1、196ms 關動畫，手機端短暫過場後關閉（舊測 72–166ms / 空閒 158–186ms；MG3/MG6 未在 switch 處理）。</text>
 </svg>
