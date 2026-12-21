@@ -8,7 +8,7 @@
 
 | 項目 | 實測資訊 |
 |---|---|
-| 目標裝置 | DSB-0230 / SC138 TBox（Android 13，搭配 2023 Subaru Forester 2.0 i-S 使用） |
+| 目標裝置 | DSB-0230 / SC138 TBox（Android 13，搭配 2023 Subaru Forester 2.0 i-S Panasonic 原廠車機透過Apple Carplay & Android Auto 連接時使用） |
 | 藍牙模組 | `com.techbt.core.SuDingBTModuleSD835`（`com.carsyso.bluetooth`），未載入原生 `HeadsetClient` / `A2dpSink` |
 | 序列埠節點 | `/dev/goc_serial -> /dev/pts/0`（`crw-rw-rw-`，SELinux 為 `Permissive`） |
 | 系統語音設定鍵 | `Settings.System["setting_key_voice_assist"]`（預設值 `none`，填入純套件名後即時生效） |
