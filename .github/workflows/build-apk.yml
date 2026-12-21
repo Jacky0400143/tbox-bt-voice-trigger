@@ -1,0 +1,117 @@
+name: Build BtVoiceTrigger APK
+
+on:
+  push:
+    branches: [main]
+    # 僅修改紀錄文件或流程圖時略過打包，節省建置時間
+    paths-ignore:
+      - 'README.md'
+      - 'docs/**'
+  # 允許在 GitHub 網頁版手動點擊 Run workflow 重跑
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 簽出程式碼
+        uses: actions/checkout@v4
+
+      - name: 安裝 JDK 17（搭配 Java 8 bytecode 相容 d8）
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: 確認或補裝 Android 33 平台與 build-tools
+        id: sdk
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          PLATFORM_DIR="$SDK/platforms/android-33"
+          BT_DIR="$SDK/build-tools/33.0.2"
+
+          # 若 runner 尚未預裝對應版本，則透過 sdkmanager 自動補齊
+          if [ ! -f "$PLATFORM_DIR/android.jar" ] || [ ! -d "$BT_DIR" ]; then
+            SDKMANAGER="$(find "$SDK/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)"
+            if [ -z "$SDKMANAGER" ]; then
+              SDKMANAGER="$(command -v sdkmanager || true)"
+            fi
+            if [ -z "$SDKMANAGER" ]; then
+              echo "找不到 sdkmanager，無法安裝 Android SDK 元件" >&2
+              exit 1
+            fi
+            # 用 (yes || true) 避免 pipefail 下 SIGPIPE 造成非零退出碼
+            (yes || true) | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+            "$SDKMANAGER" "platforms;android-33" "build-tools;33.0.2"
+          fi
+
+          # 把路徑寫入 GITHUB_OUTPUT，供後續步驟重複使用
+          echo "android_jar=$PLATFORM_DIR/android.jar" >> "$GITHUB_OUTPUT"
+          echo "build_tools=$BT_DIR" >> "$GITHUB_OUTPUT"
+
+      - name: 編譯、封裝與簽署 APK
+        run: |
+          set -euo pipefail
+          ANDROID_JAR="${{ steps.sdk.outputs.android_jar }}"
+          BT="${{ steps.sdk.outputs.build_tools }}"
+
+          mkdir -p build/classes build/dex
+
+          # 1. 編譯 Java（限定 1.8 位元組碼，確保 d8 轉檔相容）
+          find app/src/main/java -name '*.java' -exec \
+            javac -source 1.8 -target 1.8 -Xlint:-options \
+              -classpath "$ANDROID_JAR" -d build/classes {} +
+
+          # 2. 將 .class（含內部匿名類別）轉成 Android 用的 classes.dex
+          find build/classes -name '*.class' -exec \
+            "$BT/d8" --lib "$ANDROID_JAR" --min-api 26 --output build/dex {} +
+
+          # 3. 封裝 AndroidManifest.xml（無額外 res/，直接用 run_number 當版本號）
+          "$BT/aapt2" link \
+            --manifest app/src/main/AndroidManifest.xml \
+            -I "$ANDROID_JAR" \
+            --min-sdk-version 26 \
+            --target-sdk-version 33 \
+            --version-code "${GITHUB_RUN_NUMBER}" \
+            --version-name "1.0.${GITHUB_RUN_NUMBER}" \
+            -o build/unsigned.apk
+
+          # 4. 將 classes.dex 放進 APK 根目錄（避免連帶包進 build/dex/ 路徑）
+          (cd build/dex && zip -q ../unsigned.apk classes*.dex)
+
+          # 5. 對齊 4-byte 邊界（簽署前必須完成）
+          "$BT/zipalign" -p -f 4 build/unsigned.apk build/aligned.apk
+
+          # 6. 產生臨時 debug 金鑰並簽署（若要免移除直接覆蓋更新，詳見 README 說明）
+          keytool -genkeypair \
+            -keystore build/debug.keystore \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+
+          "$BT/apksigner" sign \
+            --ks build/debug.keystore \
+            --ks-pass pass:android \
+            --ks-key-alias androiddebugkey \
+            --key-pass pass:android \
+            --out build/BtVoiceTrigger.apk \
+            build/aligned.apk
+
+          # 7. 驗證簽章完整性
+          "$BT/apksigner" verify --print-certs build/BtVoiceTrigger.apk
+
+      - name: 上傳 APK 產物
+        uses: actions/upload-artifact@v4
+        with:
+          name: BtVoiceTrigger-apk
+          path: build/BtVoiceTrigger.apk
+          retention-days: 30
