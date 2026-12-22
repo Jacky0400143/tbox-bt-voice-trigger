@@ -1,47 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 若使用新版 Android Gradle Plugin，package 屬性需移到 build.gradle 的 namespace 欄位 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.jackywangtc.btvoicetrigger.v2.2">
+    package="com.jacky.btvoicetrigger">
 
-    <!-- 宣告保底／按鍵代執行廣播的目標套件 com.carsyso.main -->
+    <!-- 宣告要明確發廣播給 com.carsyso.main，提升 Android 11+ 的相容清晰度 -->
     <queries>
         <package android:name="com.carsyso.main" />
     </queries>
 
-    <!-- 供短期監聽掛斷鍵的 CancelWatcherService 呼叫 startForeground() 使用 -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-
     <application
         android:allowBackup="false"
-        android:icon="@drawable/ic_launcher"
-        android:label="雙助理切換">
+        android:label="BT Voice Trigger">
 
-        <!-- 不加 noHistory="true"，避免等待雙按期間被系統提前銷毀 -->
+        <!-- 透明、無轉場、不留最近任務紀錄；singleTask 避免連按時重複開多個視窗 -->
         <activity
             android:name=".VoiceTriggerActivity"
-            android:label="雙助理切換"
             android:exported="true"
             android:launchMode="singleTask"
             android:excludeFromRecents="true"
+            android:noHistory="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar">
 
+            <!-- 提供標準啟動入口，供 AppOpUtils.openAppByPkgName 正常拉起 -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-
-            <intent-filter>
-                <action android:name="android.intent.action.DIAL" />
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="tel" />
-            </intent-filter>
         </activity>
-
-        <!-- 僅供 App 內部啟停，不對外部開放 -->
-        <service
-            android:name=".CancelWatcherService"
-            android:exported="false" />
     </application>
 </manifest>
