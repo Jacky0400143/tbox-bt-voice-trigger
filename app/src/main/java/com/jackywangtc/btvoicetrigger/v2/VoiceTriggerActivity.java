@@ -1,6 +1,7 @@
 package com.jackywangtc.btvoicetrigger.v2;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -14,9 +15,12 @@ import java.nio.charset.StandardCharsets;
 import java.util.regex.Pattern;
 
 public class VoiceTriggerActivity extends Activity {
-    private static final String TAG = "BtVoiceTrigger";
+    // 開放給同套件的 CancelWatcherService 共用 log Tag 與取消指令
+    static final String TAG = "BtVoiceTrigger";
     private static final String SERIAL_PATH = "/dev/goc_serial";
     private static final String CMD_START_VOICE = "AT#CI\r\n";
+    static final String CMD_STOP_VOICE = "AT#CJ\r\n";
+    static final String CMD_CANCEL_GEMINI = "input keyevent 4";
 
     // true：單按＝車機 Gemini、雙按＝手機助理（AT#CI）
     // false：單按＝手機助理（AT#CI）、雙按＝車機 Gemini
@@ -25,9 +29,11 @@ public class VoiceTriggerActivity extends Activity {
     // 219 (KEYCODE_ASSIST) 與 231 (KEYCODE_VOICE_ASSIST) 實測皆叫出 FloatyActivity；預設用 219
     private static final int CAR_GEMINI_KEYCODE = 219;
 
-    private static final long MIN_DOUBLE_TAP_MS = 120L;    // 小於此值視為按鍵彈跳忽略
-    private static final long DOUBLE_TAP_WINDOW_MS = 420L; // 等待第 2 下的判定時間窗
-    private static final long COOLDOWN_MS = 500L;          // 執行後冷卻，擋掉三連按尾巴
+    // 方案 A：降為 0L，避免 109ms/113ms 的真實快連按被當成開關彈跳濾掉
+    private static final long MIN_DOUBLE_TAP_MS = 0L;
+    // 方案 A：放寬到 550L，涵蓋自然節奏偏慢（實測曾達 394ms）的連按
+    private static final long DOUBLE_TAP_WINDOW_MS = 550L;
+    private static final long COOLDOWN_MS = 500L; // 執行後冷卻，擋掉三連按尾巴
 
     // 僅放行標準撥號字元，避免異常 tel: URI 造成 shell 注入風險
     private static final Pattern TEL_PATTERN = Pattern.compile("^[0-9+*#,;]+$");
@@ -44,7 +50,7 @@ public class VoiceTriggerActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        // 420ms 等待期間讓透明視窗不攔截觸控與焦點，避免影響車機畫面操作
+        // 550ms 等待期間讓透明視窗不攔截觸控與焦點，避免影響車機畫面操作
         getWindow().addFlags(
                 WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
                 | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
@@ -76,7 +82,7 @@ public class VoiceTriggerActivity extends Activity {
         Uri data = intent != null ? intent.getData() : null;
         Log.d(TAG, "Launched action=" + action + " data=" + (data != null ? data.toString() : "null"));
 
-        // 帶號碼的 tel: 連結作為備用入口，跳過雙按判定直接送出 AT#CW<號碼>
+        // 帶號碼的 tel: 連結作為備用入口，跳過雙按判定與掛斷取消監聽，直接送出 AT#CW<號碼>
         if (data != null && "tel".equalsIgnoreCase(data.getScheme())) {
             String raw = data.getSchemeSpecificPart();
             String cleaned = raw != null ? raw.replaceAll("[\\s\\-()]", "") : "";
@@ -141,19 +147,26 @@ public class VoiceTriggerActivity extends Activity {
     }
 
     private void executeAction(int targetAction) {
+        Context appCtx = getApplicationContext();
         if (targetAction == ACTION_CAR_GEMINI) {
+            // 方案 C：喚醒車機 Gemini 時同步啟動短期掛斷鍵監聽（模式 1 → 送 keyevent 4）
+            CancelWatcherService.watch(appCtx, CancelWatcherService.MODE_GEMINI);
             // 由 com.carsyso.main 的系統權限代執行 input keyevent，免 INJECT_EVENTS 權限
             sendShellCommandAsyncAndClose("input keyevent " + CAR_GEMINI_KEYCODE);
         } else {
+            // 方案 C：喚醒手機助理時同步啟動短期掛斷鍵監聽（模式 2 → 送 AT#CJ）
+            CancelWatcherService.watch(appCtx, CancelWatcherService.MODE_PHONE);
             sendAtCommandAsyncAndClose(CMD_START_VOICE);
         }
     }
 
     private void sendShellCommandAsyncAndClose(final String shellCmd) {
+        // 先取 ApplicationContext，避免背景執行緒執行期間 Activity 已銷毀
+        final Context appCtx = getApplicationContext();
         new Thread(new Runnable() {
             @Override
             public void run() {
-                sendShellCommand(shellCmd);
+                sendShellCommand(appCtx, shellCmd);
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
@@ -165,10 +178,11 @@ public class VoiceTriggerActivity extends Activity {
     }
 
     private void sendAtCommandAsyncAndClose(final String cmdWithCrlf) {
+        final Context appCtx = getApplicationContext();
         new Thread(new Runnable() {
             @Override
             public void run() {
-                sendAtCommand(cmdWithCrlf);
+                sendAtCommand(appCtx, cmdWithCrlf);
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
@@ -179,8 +193,8 @@ public class VoiceTriggerActivity extends Activity {
         }).start();
     }
 
-    private void sendAtCommand(String cmdWithCrlf) {
-        // 主力：直寫 /dev/goc_serial（延遲最低、免子行程）
+    /** 主力直寫 /dev/goc_serial；失敗時改走系統廣播保底（供 CancelWatcherService 共用） */
+    static void sendAtCommand(Context context, String cmdWithCrlf) {
         try (FileOutputStream fos = new FileOutputStream(SERIAL_PATH)) {
             fos.write(cmdWithCrlf.getBytes(StandardCharsets.US_ASCII));
             fos.flush();
@@ -192,14 +206,15 @@ public class VoiceTriggerActivity extends Activity {
 
         // 保底：寫檔失敗時透過 ACTION_EXECUTE_SH 代執行 printf
         String cmdBody = cmdWithCrlf.replace("\r", "").replace("\n", "");
-        sendShellCommand("printf '" + cmdBody + "\\r\\n' > " + SERIAL_PATH);
+        sendShellCommand(context, "printf '" + cmdBody + "\\r\\n' > " + SERIAL_PATH);
     }
 
-    private void sendShellCommand(String shellCmd) {
+    /** 透過 com.carsyso.main 的 SystemBinShExecuteReceiver 代執行 shell 指令（供共用） */
+    static void sendShellCommand(Context context, String shellCmd) {
         Intent intent = new Intent("com.suding.main.ACTION_EXECUTE_SH");
         intent.setPackage("com.carsyso.main");
         intent.putExtra("cmd", shellCmd);
-        sendBroadcast(intent);
+        context.sendBroadcast(intent);
         Log.d(TAG, "Shell broadcast sent: " + shellCmd);
     }
 
