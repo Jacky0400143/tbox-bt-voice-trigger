@@ -7,12 +7,15 @@
         <package android:name="com.carsyso.main" />
     </queries>
 
+    <!-- 供短期監聽掛斷鍵的 CancelWatcherService 呼叫 startForeground() 使用 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+
     <application
         android:allowBackup="false"
         android:icon="@drawable/ic_launcher"
         android:label="雙助理切換">
 
-        <!-- 不加 noHistory="true"，避免 420ms 雙按等待期間被系統提前銷毀 -->
+        <!-- 不加 noHistory="true"，避免等待雙按期間被系統提前銷毀 -->
         <activity
             android:name=".VoiceTriggerActivity"
             android:label="雙助理切換"
@@ -22,13 +25,11 @@
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar">
 
-            <!-- 標準入口：供 setting_key_voice_assist 與 LiteDash 快捷呼叫 -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- 備用：僅攔截帶 tel: 號碼的撥號連結（不搶空 DIAL，避免干擾來電與內建電話） -->
             <intent-filter>
                 <action android:name="android.intent.action.DIAL" />
                 <action android:name="android.intent.action.VIEW" />
@@ -37,5 +38,10 @@
                 <data android:scheme="tel" />
             </intent-filter>
         </activity>
+
+        <!-- 僅供 App 內部啟停，不對外部開放 -->
+        <service
+            android:name=".CancelWatcherService"
+            android:exported="false" />
     </application>
 </manifest>
