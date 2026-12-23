@@ -17,7 +17,12 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-
+    
+    env:
+      # 目前手動鎖定 2.22.0；之後想恢復用 workflow 次數，改留下一行即可
+      APP_VERSION: "2.22.0"
+      # APP_VERSION: "2.0.${{ github.run_number }}"
+    
     steps:
       - name: 簽出程式碼（相容 SHA-256 儲存庫）
         env:
@@ -91,15 +96,14 @@ jobs:
           # 編譯 res/ 內自訂向量圖示（ic_launcher.xml）為 .flat 資源包
           "$BT/aapt2" compile --dir app/src/main/res -o build/compiled_res.zip
 
-          # 連結 Manifest 與編譯後的資源包，將 @drawable/ic_launcher 寫入 APK
+          # 連結 Manifest 與編譯後的資源包，將版本號寫入 APK 內部資訊
           "$BT/aapt2" link \
             --manifest app/src/main/AndroidManifest.xml \
             -I "$ANDROID_JAR" \
             --min-sdk-version 26 \
             --target-sdk-version 33 \
             --version-code "${GITHUB_RUN_NUMBER}" \
-            --version-name "2.22.0 \
-          # version-name "2.0.${GITHUB_RUN_NUMBER}" \
+            --version-name "${APP_VERSION}" \
             -o build/unsigned.apk \
             build/compiled_res.zip
 
@@ -118,22 +122,24 @@ jobs:
             -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
 
+          APK_OUT="build/btvoicetrigger-v${APP_VERSION}.apk"
+
           "$BT/apksigner" sign \
             --ks build/debug.keystore \
             --ks-pass pass:android \
             --ks-key-alias androiddebugkey \
             --key-pass pass:android \
-            --out build/btvoicetrigger-v2.apk \
+            --out "$APK_OUT" \
             build/aligned.apk
 
-          # 確認打包進 APK 的套件名、中文名稱與圖示資源路徑
-          "$BT/aapt2" dump badging build/btvoicetrigger-v2.apk | grep -E "package:|application-label|application-icon" || true
-          "$BT/apksigner" verify --print-certs build/btvoicetrigger-v2.apk
+          # 確認打包進 APK 的套件名、版本號、中文名稱與圖示資源路徑
+          "$BT/aapt2" dump badging "$APK_OUT" | grep -E "package:|application-label|application-icon" || true
+          "$BT/apksigner" verify --print-certs "$APK_OUT"
 
       - name: 上傳 APK 產物
         uses: actions/upload-artifact@v4
         with:
-          name: btvoicetrigger-v2-${{ github.ref_name }}-apk
-          path: build/btvoicetrigger-v2.apk
-        # path: build/btvoicetrigger_v2-${{GITHUB_RUN_NUMBER}}.apk
+          # GitHub Actions 下載的 zip 會直接用這裡的 name 命名
+          name: btvoicetrigger-v${{ env.APP_VERSION }}-${{ github.ref_name }}
+          path: build/btvoicetrigger-v${{ env.APP_VERSION }}.apk
           retention-days: 30
