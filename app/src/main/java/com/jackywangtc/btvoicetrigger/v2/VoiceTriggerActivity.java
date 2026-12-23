@@ -33,7 +33,10 @@ public class VoiceTriggerActivity extends Activity {
     private static final long MIN_DOUBLE_TAP_MS = 0L;
     // 方案 A：放寬到 550L，涵蓋自然節奏偏慢（實測曾達 394ms）的連按
     private static final long DOUBLE_TAP_WINDOW_MS = 550L;
-    private static final long COOLDOWN_MS = 500L; // 執行後冷卻，擋掉三連按尾巴
+
+    // 分流冷卻：手機助理偶爾需 ~1.3s 才出動畫，拉長冷卻避免補按誤開車機 Gemini
+    private static final long COOLDOWN_CAR_MS = 700L;
+    private static final long COOLDOWN_PHONE_MS = 1500L;
 
     // 僅放行標準撥號字元，避免異常 tel: URI 造成 shell 注入風險
     private static final Pattern TEL_PATTERN = Pattern.compile("^[0-9+*#,;]+$");
@@ -44,7 +47,7 @@ public class VoiceTriggerActivity extends Activity {
     private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
     private static boolean sWaitingForSecondTap = false;
     private static long sFirstTapMs = 0L;
-    private static long sLastActionDoneMs = -COOLDOWN_MS;
+    private static long sCooldownUntilMs = 0L;
     private static Runnable sPendingSingleTap = null;
 
     @Override
@@ -88,7 +91,7 @@ public class VoiceTriggerActivity extends Activity {
             String cleaned = raw != null ? raw.replaceAll("[\\s\\-()]", "") : "";
             if (!cleaned.isEmpty() && TEL_PATTERN.matcher(cleaned).matches()) {
                 cancelPendingSingleTap();
-                sLastActionDoneMs = SystemClock.elapsedRealtime();
+                sCooldownUntilMs = SystemClock.elapsedRealtime() + COOLDOWN_CAR_MS;
                 Log.d(TAG, "Direct dial via AT#CW (len=" + cleaned.length() + ")");
                 sendAtCommandAsyncAndClose("AT#CW" + cleaned + "\r\n");
                 return;
@@ -110,7 +113,6 @@ public class VoiceTriggerActivity extends Activity {
             }
             if (elapsed <= DOUBLE_TAP_WINDOW_MS) {
                 cancelPendingSingleTap();
-                sLastActionDoneMs = now;
                 int doubleAction = SINGLE_TAP_CAR_GEMINI ? ACTION_PHONE_ASSISTANT : ACTION_CAR_GEMINI;
                 Log.d(TAG, "Double tap detected (" + elapsed + "ms) -> action=" + doubleAction);
                 executeAction(doubleAction);
@@ -118,8 +120,9 @@ public class VoiceTriggerActivity extends Activity {
             }
         }
 
-        if (now - sLastActionDoneMs < COOLDOWN_MS) {
-            Log.d(TAG, "Ignored tap during cooldown");
+        // 冷卻期間直接吞掉連按尾巴，不重設單按起點
+        if (now < sCooldownUntilMs) {
+            Log.d(TAG, "Ignored tap during cooldown (" + (sCooldownUntilMs - now) + "ms left)");
             closeSilently();
             return;
         }
@@ -136,7 +139,6 @@ public class VoiceTriggerActivity extends Activity {
                 if (isFinishing() || isDestroyed()) {
                     return;
                 }
-                sLastActionDoneMs = SystemClock.elapsedRealtime();
                 int singleAction = SINGLE_TAP_CAR_GEMINI ? ACTION_CAR_GEMINI : ACTION_PHONE_ASSISTANT;
                 Log.d(TAG, "Single tap confirmed -> action=" + singleAction);
                 executeAction(singleAction);
@@ -147,6 +149,11 @@ public class VoiceTriggerActivity extends Activity {
     }
 
     private void executeAction(int targetAction) {
+        long cooldownMs = (targetAction == ACTION_PHONE_ASSISTANT)
+                ? COOLDOWN_PHONE_MS
+                : COOLDOWN_CAR_MS;
+        sCooldownUntilMs = SystemClock.elapsedRealtime() + cooldownMs;
+
         Context appCtx = getApplicationContext();
         if (targetAction == ACTION_CAR_GEMINI) {
             // 方案 C：喚醒車機 Gemini 時同步啟動短期掛斷鍵監聽（模式 1 → 送 keyevent 4）
